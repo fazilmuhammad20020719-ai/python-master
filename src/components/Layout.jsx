@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LESSONS, REFS, STAGES } from '../course.js';
 import { percent, useProgress } from '../lib.js';
+import { AccountButton } from './Account.jsx';
 
 const Logo = () => (
   <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
@@ -49,7 +50,7 @@ function Search() {
   );
 }
 
-export function Header({ onMenu, menuOpen }) {
+export function Header({ onMenu, menuOpen, onAccount }) {
   const st = useProgress();
   const p = percent(st);
   return (
@@ -62,6 +63,7 @@ export function Header({ onMenu, menuOpen }) {
       <a href="#error-types" className="toplink">Errors</a>
       <a href="#cheatsheet" className="toplink">Cheat sheet</a>
       <div id="meter" title="Course progress"><span id="meterbar" style={{ width: `${0.9 * p}px` }} /><b id="meterpct">{p}%</b></div>
+      <AccountButton onOpen={onAccount} />
     </header>
   );
 }

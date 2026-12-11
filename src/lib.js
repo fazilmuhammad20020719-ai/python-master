@@ -32,14 +32,27 @@ const KEY = 'pymaster.v1';
 let state = { done: {}, ex: {}, code: {} };
 try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { /* no storage */ }
 const subs = new Set();
+const changeSubs = new Set();     // told about every change (used for account sync)
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  changeSubs.forEach(f => f());
+}
 function commit(next) {
   state = next;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  persist();
   subs.forEach(f => f());
 }
 export const progress = {
   get: () => state,
   subscribe: f => { subs.add(f); return () => subs.delete(f); },
+  onChange: f => { changeSubs.add(f); return () => changeSubs.delete(f); },
+  // Replace everything without triggering a sync (used after loading from the account)
+  replace: next => {
+    state = { done: {}, ex: {}, code: {}, ...next };
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    subs.forEach(f => f());
+  },
+  clear: () => progress.replace({}),
   toggleLesson: id => commit({ ...state, done: { ...state.done, [id]: !state.done[id] } }),
   solve: (exId, lessonId, allIds) => {
     const ex = { ...state.ex, [exId]: true };
@@ -48,7 +61,7 @@ export const progress = {
   },
   saveCode: (exId, code) => {           // saved quietly: no re-render needed
     state = { ...state, code: { ...state.code, [exId]: code } };
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    persist();
   },
 };
 export const useProgress = () => useSyncExternalStore(progress.subscribe, progress.get);
