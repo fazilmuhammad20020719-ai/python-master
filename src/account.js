@@ -1,109 +1,74 @@
-// Name + 4-digit code accounts: continue studying on any device.
+// Continue on any device with a progress code. No server, no database.
+// The code holds the learner's name and which lessons are done, e.g. FAZIL-7K3Q-9XPA.
+//   NAME  - the name they chose (never changes)
+//   rest  - one bit per lesson + an 8-bit checksum, in base 32 (no I, L, O, U to avoid typos)
 import { useSyncExternalStore } from 'react';
+import { LESSONS } from './course.js';
 import { progress } from './lib.js';
 
-const KEY = 'pymaster.account';
-let account = null;               // { name, token } or null
-try { account = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* none */ }
+const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const NAME_RE = /^[A-Za-z0-9]{2,12}$/;
+const KEY = 'pymaster.name';
 
-let ui = { syncing: false, error: '', welcome: null };   // welcome: { name, isNew }
-let snap = { account, ...ui };
+function checksum(name, bits) {
+  let h = 2166136261;                       // FNV-1a hash
+  for (const ch of name + ':' + bits.toString(36)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return BigInt(h & 255);
+}
+
+export function makeCode(name, done) {
+  const N = name.toUpperCase();
+  let bits = 0n;
+  LESSONS.forEach((l, i) => { if (done[l.id]) bits |= 1n << BigInt(i); });
+  let v = (bits << 8n) | checksum(N, bits);
+  const len = Math.ceil((LESSONS.length + 8) / 5);
+  let s = '';
+  for (let i = 0; i < len; i++) { s = ABC[Number(v & 31n)] + s; v >>= 5n; }
+  return N + '-' + s.match(/.{1,4}/g).join('-');
+}
+
+export function readCode(code) {
+  const parts = code.trim().toUpperCase().replace(/\s+/g, '').split('-').filter(Boolean);
+  const name = parts.shift() || '';
+  const body = parts.join('').replace(/O/g, '0').replace(/[IL]/g, '1');
+  if (!NAME_RE.test(name) || !body || [...body].some(c => !ABC.includes(c))) throw new Error('That doesn’t look like a progress code. It should look like FAZIL-7K3Q-9XPA.');
+  let v = 0n;
+  for (const c of body) v = (v << 5n) | BigInt(ABC.indexOf(c));
+  const bits = v >> 8n;
+  if ((v & 255n) !== checksum(name, bits)) throw new Error('This code has a typo. Check each character and try again.');
+  const done = {};
+  LESSONS.forEach((l, i) => { if (bits & (1n << BigInt(i))) done[l.id] = true; });
+  return { name, done };
+}
+
+export const validName = n => NAME_RE.test(n);
+export const pretty = n => n.charAt(0) + n.slice(1).toLowerCase();
+
+/* ---------- state: the learner's name on this device + welcome message ---------- */
+let state = { name: localStorage.getItem(KEY) || '', welcome: null };
 const subs = new Set();
-const emit = () => { snap = { account, ...ui }; subs.forEach(f => f()); };
-const setUi = patch => { ui = { ...ui, ...patch }; emit(); };
+const set = patch => { state = { ...state, ...patch }; subs.forEach(f => f()); };
+export const useAccount = () => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => state);
 
-export const useAccount = () => useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => snap);
-
-async function call(body) {
-  let r;
-  try {
-    r = await fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  } catch (e) {
-    throw new Error('No connection. Check your internet and try again.');
-  }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong. Please try again.'), { status: r.status });
-  return j;
+export function setName(name) {
+  const N = name.trim().toUpperCase();
+  localStorage.setItem(KEY, N);
+  set({ name: N });
 }
 
-// Combine two progress records: anything done on either device counts as done.
-function merge(a, b) {
-  return {
-    done: { ...a.done, ...b.done },
-    ex: { ...a.ex, ...b.ex },
-    code: { ...a.code, ...b.code },     // b (this device) wins for saved code
-  };
+// Enter a code: adds its lessons to this device (never removes any) and says welcome back.
+export function enterCode(code) {
+  const { name, done } = readCode(code);
+  const cur = progress.get();
+  progress.replace({ ...cur, done: { ...cur.done, ...done } });
+  localStorage.setItem(KEY, name);
+  set({ name, welcome: { name } });
 }
 
-function signedIn(name, token, isNew) {
-  account = { name, token };
-  localStorage.setItem(KEY, JSON.stringify(account));
-  ui = { ...ui, error: '', welcome: { name, isNew } };
-  emit();
-}
-
-export async function register(name, code) {
-  const r = await call({ action: 'register', name, code, progress: progress.get() });
-  signedIn(r.name, r.token, true);
-}
-
-export async function login(name, code) {
-  const r = await call({ action: 'login', name, code });
-  const merged = merge(r.progress || {}, progress.get());
-  progress.replace(merged);
-  signedIn(r.name, r.token, false);
-  await saveNow();          // upload anything this device had that the account didn't
-}
-
-export async function logout() {
-  const token = account?.token;
-  clearTimeout(timer);
-  await saveNow();
-  account = null;
+export function forget() {
   localStorage.removeItem(KEY);
-  progress.clear();         // this device forgets the progress; it stays in the account
-  ui = { syncing: false, error: '', welcome: null };
-  emit();
-  if (token) call({ action: 'logout', token }).catch(() => {});
+  progress.clear();
+  set({ name: '', welcome: null });
 }
 
-export const dismissWelcome = () => setUi({ welcome: null });
-
-/* ---------- automatic sync ---------- */
-let timer = null;
-async function saveNow() {
-  if (!account) return;
-  setUi({ syncing: true });
-  try {
-    await call({ action: 'save', token: account.token, progress: progress.get() });
-    setUi({ syncing: false, error: '' });
-  } catch (e) {
-    if (e.status === 401) {               // session ended on the server
-      account = null; localStorage.removeItem(KEY);
-      setUi({ syncing: false, error: 'Your session ended. Log in again to keep syncing.' });
-    } else setUi({ syncing: false, error: 'Not synced yet: ' + e.message });
-  }
-}
-progress.onChange(() => {
-  if (!account) return;
-  clearTimeout(timer);
-  timer = setTimeout(saveNow, 1500);
-});
-addEventListener('pagehide', () => {
-  if (account && timer) {
-    clearTimeout(timer); timer = null;
-    navigator.sendBeacon?.('/api/account', new Blob([JSON.stringify({ action: 'save', token: account.token, progress: progress.get() })], { type: 'application/json' }));
-  }
-});
-
-// On page load: pull the latest progress from the account (another device may have added some).
-export async function refresh() {
-  if (!account) return;
-  try {
-    const r = await call({ action: 'load', token: account.token });
-    progress.replace(merge(r.progress || {}, progress.get()));
-    await saveNow();
-  } catch (e) {
-    if (e.status === 401) { account = null; localStorage.removeItem(KEY); setUi({ error: 'Your session ended. Log in again to continue syncing.' }); }
-  }
-}
+export const dismissWelcome = () => set({ welcome: null });

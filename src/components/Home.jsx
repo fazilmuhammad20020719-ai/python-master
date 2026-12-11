@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { LESSONS, STAGES } from '../course.js';
 import { percent, useProgress } from '../lib.js';
-import { useAccount } from '../account.js';
+import { pretty, useAccount } from '../account.js';
 
 /* The snake-shaped learning path, drawn at the SVG's real width */
 function LearningPath({ st }) {
@@ -75,7 +75,7 @@ const STEPS = [
 
 export default function Home({ onAccount }) {
   const st = useProgress();
-  const { account } = useAccount();
+  const { name } = useAccount();
   const doneN = LESSONS.filter(l => st.done[l.id]).length;
   const nx = LESSONS.find(l => !st.done[l.id]) || LESSONS[0];
   return (
@@ -89,9 +89,9 @@ export default function Home({ onAccount }) {
             <span className="stat">{doneN} of {LESSONS.length} lessons done · {percent(st)}%</span>
           </div>
           <p className="sync">
-            {account
-              ? <>Hi <strong>{account.name}</strong>: your progress is saved to your account, so you can continue on any device.</>
-              : <>Study on more than one device? <button className="linkbtn" onClick={onAccount}>Sign in with a name and 4-digit code</button> to continue anywhere.</>}
+            {name
+              ? <>Hi <strong>{pretty(name)}</strong>! Switching devices? <button className="linkbtn" onClick={onAccount}>Copy your progress code</button> and enter it on the other one.</>
+              : <>Study on more than one device? <button className="linkbtn" onClick={onAccount}>Get a progress code</button> or enter one to continue where you left off.</>}
           </p>
           <LearningPath st={st} />
         </div>

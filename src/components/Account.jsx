@@ -1,114 +1,101 @@
 import { useEffect, useRef, useState } from 'react';
 import { LESSONS } from '../course.js';
-import { useProgress } from '../lib.js';
-import { dismissWelcome, login, logout, register, useAccount } from '../account.js';
+import { copyText, useProgress } from '../lib.js';
+import { dismissWelcome, enterCode, forget, makeCode, pretty, setName, useAccount, validName } from '../account.js';
 
-/* Header button: "Sign in", or the learner's name with a small menu */
+/* Header button: "My code", or the learner's name */
 export function AccountButton({ onOpen }) {
-  const { account, syncing, error } = useAccount();
-  const [menu, setMenu] = useState(false);
-  const box = useRef(null);
-  useEffect(() => {
-    const close = e => { if (!box.current?.contains(e.target)) setMenu(false); };
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
-  }, []);
-
-  if (!account) {
-    return (
-      <button className="acct" onClick={onOpen} title={error || 'Save your progress and continue on any device'}>
-        {error ? '⚠ ' : ''}Sign in
-      </button>
-    );
-  }
+  const { name } = useAccount();
+  if (!name) return <button className="acct" onClick={onOpen} title="Continue on another device">My code</button>;
   return (
-    <div className="acctwrap" ref={box}>
-      <button className="acct on" aria-expanded={menu} onClick={() => setMenu(m => !m)}>
-        <span className="av" aria-hidden="true">{account.name[0].toUpperCase()}</span>
-        <span className="nm">{account.name}</span>
-      </button>
-      {menu && (
-        <div className="acctmenu">
-          <p><strong>{account.name}</strong><br />
-            <small>{error ? `⚠ ${error}` : syncing ? 'Saving…' : '✓ Progress saved to your account'}</small></p>
-          <p className="note">On another device, sign in with the same name and 4-digit code to continue.</p>
-          <button className="btn" onClick={() => { setMenu(false); logout(); }}>Log out</button>
-        </div>
-      )}
-    </div>
+    <button className="acct on" onClick={onOpen} title="Your progress code">
+      <span className="av" aria-hidden="true">{name[0]}</span>
+      <span className="nm">{pretty(name)}</span>
+    </button>
   );
 }
 
-/* The register / log in window */
+/* The window: see your code, or enter a code from another device */
 export function AccountModal({ onClose }) {
-  const [mode, setMode] = useState('login');
-  const [name, setName] = useState('');
-  const [code, setCode] = useState('');
-  const [code2, setCode2] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { name } = useAccount();
+  const st = useProgress();
+  const [tab, setTab] = useState(name ? 'mine' : 'start');
+  const [nameIn, setNameIn] = useState('');
+  const [codeIn, setCodeIn] = useState('');
   const [err, setErr] = useState('');
+  const [copyLabel, setCopyLabel] = useState('Copy');
   const first = useRef(null);
-  useEffect(() => { first.current?.focus(); }, [mode]);
+  useEffect(() => { first.current?.focus(); }, [tab]);
   useEffect(() => {
     const key = e => { if (e.key === 'Escape') onClose(); };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [onClose]);
 
-  const digits = v => v.replace(/\D/g, '').slice(0, 4);
-  const submit = async e => {
+  const code = name ? makeCode(name, st.done) : '';
+  const n = LESSONS.filter(l => st.done[l.id]).length;
+  const go = t => { setTab(t); setErr(''); };
+
+  const create = e => {
     e.preventDefault();
-    setErr('');
-    if (!/^[A-Za-z0-9_]{3,20}$/.test(name.trim())) return setErr('Name must be 3–20 letters, numbers or _ (no spaces).');
-    if (!/^\d{4}$/.test(code)) return setErr('The code must be exactly 4 digits.');
-    if (mode === 'register' && code !== code2) return setErr('The two codes don’t match.');
-    setBusy(true);
-    try {
-      await (mode === 'register' ? register(name.trim(), code) : login(name.trim(), code));
-      onClose();
-    } catch (ex) {
-      setErr(ex.message);
-      setBusy(false);
-    }
+    if (!validName(nameIn.trim())) return setErr('Use 2–12 letters or numbers, no spaces.');
+    setName(nameIn);
+    go('mine');
   };
-  const switchTo = m => { setMode(m); setErr(''); setCode(''); setCode2(''); };
+  const restore = e => {
+    e.preventDefault();
+    try { enterCode(codeIn); onClose(); } catch (ex) { setErr(ex.message); }
+  };
 
   return (
     <div className="modalbg" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <form className="modal" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="acct-title">
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="acct-title">
         <button type="button" className="x" aria-label="Close" onClick={onClose}>×</button>
-        <h2 id="acct-title">{mode === 'register' ? 'Create your study account' : 'Welcome back'}</h2>
-        <p className="note">
-          {mode === 'register'
-            ? 'No email needed. Pick a name and a 4-digit code, then use them on any phone or computer to continue where you left off.'
-            : 'Enter your name and 4-digit code to continue studying.'}
-        </p>
+        <h2 id="acct-title">Continue on any device</h2>
         <div className="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === 'login'} onClick={() => switchTo('login')}>Log in</button>
-          <button type="button" role="tab" aria-selected={mode === 'register'} onClick={() => switchTo('register')}>Register</button>
+          <button type="button" role="tab" aria-selected={tab !== 'enter'} onClick={() => go(name ? 'mine' : 'start')}>My code</button>
+          <button type="button" role="tab" aria-selected={tab === 'enter'} onClick={() => go('enter')}>Enter a code</button>
         </div>
-        <label>Name
-          <input ref={first} value={name} onChange={e => setName(e.target.value)} autoComplete="username" autoCapitalize="off" spellCheck={false} maxLength={20} placeholder="e.g. fazil_learns" />
-        </label>
-        <label>4-digit code
-          <input className="pin" value={code} onChange={e => setCode(digits(e.target.value))} inputMode="numeric" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} type="password" maxLength={4} placeholder="••••" />
-        </label>
-        {mode === 'register' && (
-          <label>Type the code again
-            <input className="pin" value={code2} onChange={e => setCode2(digits(e.target.value))} inputMode="numeric" autoComplete="new-password" type="password" maxLength={4} placeholder="••••" />
-          </label>
+
+        {tab === 'start' && (
+          <form onSubmit={create} className="stack">
+            <p className="note">No sign-up and no email. Choose a name, and you’ll get a code that carries your progress to any phone or computer.</p>
+            <label>Your name
+              <input ref={first} value={nameIn} onChange={e => setNameIn(e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 12))} autoCapitalize="off" spellCheck={false} placeholder="e.g. Fazil" />
+            </label>
+            {err && <p className="err" role="alert">{err}</p>}
+            <button className="btn b">Get my code</button>
+          </form>
         )}
-        {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn b" disabled={busy}>{busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Log in and continue'}</button>
-        {mode === 'register'
-          ? <p className="note small">Your progress on this device is added to the new account. Remember your name and code: there is no email to reset it.</p>
-          : <p className="note small">New here? <button type="button" className="linkbtn" onClick={() => switchTo('register')}>Register</button> with a name and code.</p>}
-      </form>
+
+        {tab === 'mine' && (
+          <div className="stack">
+            <p className="note">Hi <strong>{pretty(name)}</strong>! This is your code ({n} of {LESSONS.length} lessons done). On another device, choose <b>Enter a code</b> and type it in.</p>
+            <div className="codebox">
+              <code ref={first} tabIndex={-1}>{code}</code>
+              <button type="button" className="btn y" onClick={() => copyText(code, setCopyLabel)}>{copyLabel}</button>
+            </div>
+            <p className="note small">The part <b>{name}-</b> always stays the same. The rest grows as you finish lessons, so copy the code again before you switch devices. An older code still works: it never removes progress.</p>
+            <button type="button" className="linkbtn small" onClick={() => { if (confirm('Remove your name and progress from this device? Use your code to get them back.')) { forget(); onClose(); } }}>Remove from this device</button>
+          </div>
+        )}
+
+        {tab === 'enter' && (
+          <form onSubmit={restore} className="stack">
+            <p className="note">Type the code from your other device to continue where you left off.</p>
+            <label>Progress code
+              <input ref={first} className="codein" value={codeIn} onChange={e => setCodeIn(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="FAZIL-7K3Q-9XPA" />
+            </label>
+            {err && <p className="err" role="alert">{err}</p>}
+            <button className="btn b">Continue studying</button>
+          </form>
+        )}
+      </div>
     </div>
   );
 }
 
-/* "Welcome back" banner shown after signing in */
+/* "Welcome back" banner shown after entering a code */
 export function Welcome() {
   const { welcome } = useAccount();
   const st = useProgress();
@@ -123,12 +110,8 @@ export function Welcome() {
   return (
     <div className="welcome" role="status">
       <div>
-        <strong>{welcome.isNew ? `Account created. Welcome, ${welcome.name}!` : `Welcome back, ${welcome.name}! 👋`}</strong>
-        <span>
-          {welcome.isNew
-            ? 'Your progress now saves to your account. Use the same name and code on any device.'
-            : n ? `You’ve completed ${n} of ${LESSONS.length} lessons. Let’s keep going.` : 'Ready to start your first lesson?'}
-        </span>
+        <strong>Welcome back, {pretty(welcome.name)}! 👋</strong>
+        <span>{n ? `You’ve completed ${n} of ${LESSONS.length} lessons. Let’s keep going.` : 'Ready to start your first lesson?'}</span>
       </div>
       {next && <a className="btn y" href={`#${next.id}`} onClick={dismissWelcome}>{n ? `Continue: ${next.title}` : 'Start lesson 1'}</a>}
       <button className="x" aria-label="Close message" onClick={dismissWelcome}>×</button>

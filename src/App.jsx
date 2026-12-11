@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BY_ID, REFS } from './course.js';
 import { useHash } from './lib.js';
-import { refresh } from './account.js';
 import { Header, Sidebar } from './components/Layout.jsx';
 import { AccountModal, Welcome } from './components/Account.jsx';
 import Home from './components/Home.jsx';
@@ -13,7 +12,6 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [acctOpen, setAcctOpen] = useState(false);
 
-  useEffect(() => { refresh(); }, []);     // pull progress saved from other devices
 
   useEffect(() => {
     setMenuOpen(false);
