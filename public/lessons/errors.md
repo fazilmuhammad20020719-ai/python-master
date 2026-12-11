@@ -2,6 +2,8 @@
 
 When something goes wrong, Python **raises an exception**. If nothing handles it, the program stops and prints a traceback. In automation, one bad row or one failed request must not crash a job that processes 10,000 items, so handling errors is essential.
 
+> **Tip:** want every error type explained with a runnable example? See the [Python error types](#error-types) reference page.
+
 ```python
 print("Start")
 number = int("abc")

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BY_ID, LESSONS, STAGES } from '../course.js';
+import { BY_ID, LESSONS, REFS, STAGES } from '../course.js';
 import { parse, slug } from '../markdown.js';
 import { progress, useProgress } from '../lib.js';
 import { RunBox, StaticCode } from './CodeBlocks.jsx';
@@ -30,7 +30,8 @@ export default function Lesson({ id }) {
   const headings = src ? [...src.matchAll(/^## (.+)$/gm)].map(m => m[1]) : [];
 
   const l = BY_ID[id];
-  const isRef = id === 'cheatsheet';
+  const ref = REFS[id];
+  const isRef = !!ref;
   const i = l ? LESSONS.indexOf(l) : -1;
   const prev = LESSONS[i - 1], next = LESSONS[i + 1];
   const done = !!st.done[id];
@@ -41,7 +42,7 @@ export default function Lesson({ id }) {
   return (
     <article className="lesson" key={id}>
       <div className="crumb">{isRef ? 'Reference' : `Stage ${l.si + 1}: ${STAGES[l.si].name} · Lesson ${i + 1} of ${LESSONS.length}`}</div>
-      <h1>{isRef ? 'Python cheat sheet' : l.title}</h1>
+      <h1>{isRef ? ref.title : l.title}</h1>
       {!isRef && <div className="meta"><span>About {l.min} minutes</span><span>{l.desc}</span></div>}
       <nav className="toc" aria-label="On this page">
         {headings.map(t => (

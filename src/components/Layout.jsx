@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHEATSHEET, LESSONS, STAGES } from '../course.js';
+import { LESSONS, REFS, STAGES } from '../course.js';
 import { percent, useProgress } from '../lib.js';
 
 const Logo = () => (
@@ -15,7 +15,7 @@ function Search() {
   const box = useRef(null);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hits = words.length
-    ? [...LESSONS, CHEATSHEET].filter(l => words.every(w => (l.title + ' ' + l.desc).toLowerCase().includes(w))).slice(0, 8)
+    ? [...LESSONS, ...Object.values(REFS)].filter(l => words.every(w => (l.title + ' ' + l.desc).toLowerCase().includes(w))).slice(0, 8)
     : [];
   const go = id => { location.hash = id; setQ(''); };
 
@@ -59,6 +59,7 @@ export function Header({ onMenu, menuOpen }) {
       </button>
       <a href="#home" id="brand"><Logo /><span>Python Master</span></a>
       <Search />
+      <a href="#error-types" className="toplink">Errors</a>
       <a href="#cheatsheet" className="toplink">Cheat sheet</a>
       <div id="meter" title="Course progress"><span id="meterbar" style={{ width: `${0.9 * p}px` }} /><b id="meterpct">{p}%</b></div>
     </header>
@@ -82,7 +83,9 @@ export function Sidebar({ current }) {
         </div>
       ))}
       <h4>Reference</h4>
-      <a href="#cheatsheet" className={current === 'cheatsheet' ? 'on' : ''}><i>≡</i><span>Python cheat sheet</span></a>
+      {Object.values(REFS).map(r => (
+        <a key={r.id} href={`#${r.id}`} className={current === r.id ? 'on' : ''}><i>{r.icon}</i><span>{r.title}</span></a>
+      ))}
     </nav>
   );
 }

@@ -45,4 +45,7 @@ export const STAGES = [
 export const LESSONS = [];
 STAGES.forEach((s, si) => s.lessons.forEach(([id, title, desc, min]) => LESSONS.push({ id, title, desc, min, si })));
 export const BY_ID = Object.fromEntries(LESSONS.map(l => [l.id, l]));
-export const CHEATSHEET = { id: 'cheatsheet', title: 'Python cheat sheet', desc: 'All the syntax on one page' };
+export const CHEATSHEET = { id: 'cheatsheet', title: 'Python cheat sheet', desc: 'All the syntax on one page', icon: '≡' };
+export const ERRORS = { id: 'error-types', title: 'Python error types', desc: 'Every common error explained with examples: SyntaxError, TypeError, KeyError, traceback', icon: '!' };
+// Reference pages: not part of the numbered course
+export const REFS = { [CHEATSHEET.id]: CHEATSHEET, [ERRORS.id]: ERRORS };
