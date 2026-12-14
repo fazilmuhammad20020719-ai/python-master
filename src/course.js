@@ -1,4 +1,4 @@
-// The course outline: 8 stages, 32 lessons. Lesson text lives in public/lessons/<id>.md
+// The course outline: 9 stages, 38 lessons. Lesson text lives in public/lessons/<id>.md
 export const STAGES = [
   { name: 'Python basics', short: 'Basics', about: 'Install Python, then learn values, variables, input and the operators every program uses.', lessons: [
     ['setup', 'Setup and your first program', 'Install Python and VS Code, run files, print(), comments', 30],
@@ -40,6 +40,13 @@ export const STAGES = [
     ['agents', 'Tool calling and AI agents', 'Tools, the agent loop, guardrails, MCP', 55],
     ['rag', 'RAG over your documents', 'Chunking, embeddings, similarity search, grounded answers', 50],
     ['capstone', 'Capstone: AI email assistant', 'Plan, build and deploy a full portfolio project', 90]] },
+  { name: 'AI agent engineering', short: 'Agents', about: 'Prompt engineering, chatbots, LangChain, LlamaIndex, LangGraph, multi-agent teams, A2A and your own MCP servers.', lessons: [
+    ['prompting', 'Prompt engineering', 'Prompt structure, few-shot, reasoning and effort, structured output, chaining, evals', 60],
+    ['chatbots', 'Build a chatbot', 'History and memory, streaming, sessions, web and Telegram bots, hand-off', 60],
+    ['frameworks', 'LangChain and LlamaIndex', 'Pipes (LCEL), structured output, tools and agents, document indexes and query engines', 60],
+    ['langgraph', 'LangGraph: agents as graphs', 'State, nodes, edges, routing, loops, memory, human approval', 65],
+    ['multi-agent', 'Multi-agent systems, CrewAI and A2A', 'Agent patterns, orchestrator and workers, critic loops, CrewAI crews, the A2A protocol', 65],
+    ['mcp-server', 'Build your own MCP server', 'Tools, resources, prompts, FastMCP, Claude Desktop, Google Sheets, security', 70]] },
 ];
 
 export const LESSONS = [];

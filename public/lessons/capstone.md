@@ -107,10 +107,10 @@ client = anthropic.Anthropic()
 
 def triage(email: Email) -> Triage:
     r = client.messages.create(
-        model="claude-sonnet-5-5", max_tokens=300, temperature=0, system=SYSTEM,
+        model="claude-sonnet-5-5", max_tokens=300, system=SYSTEM,
         messages=[{"role": "user", "content": f"<email>\nFrom: {email.sender}\nSubject: {email.subject}\n\n{email.body}\n</email>"}],
     )
-    result = parse_triage(r.content[0].text)
+    result = parse_triage(next(b.text for b in r.content if b.type == "text"))
     if result.category == "support":
         result.draft_reply = draft_reply(email, result)
     return result

@@ -124,10 +124,11 @@ print(build_rag_prompt("How long do refunds take?", search("how long do refunds 
 ```
 
 ```py-local
-answer = client.messages.create(
-    model="claude-sonnet-5-5", max_tokens=400, temperature=0,
+reply = client.messages.create(
+    model="claude-sonnet-5-5", max_tokens=400,
     messages=[{"role": "user", "content": build_rag_prompt(question, hits)}],
-).content[0].text
+)
+answer = next(b.text for b in reply.content if b.type == "text")
 ```
 
 ## Making RAG good
@@ -135,7 +136,7 @@ answer = client.messages.create(
 | Problem | Fix |
 |---|---|
 | the right chunk isn't retrieved | better chunking, more results (k), **hybrid search** (keywords + vectors), rerank the top results |
-| the answer ignores the sources | stricter instructions, `temperature=0`, ask for citations |
+| the answer ignores the sources | stricter instructions, ask for citations |
 | outdated answers | re-index when documents change; store dates in metadata |
 | answers mix up customers or teams | filter by metadata (customer ID, department) **before** searching |
 | you can't tell if it's working | build a small test set of questions with known answers and measure it |
@@ -220,7 +221,7 @@ assert top_k([0.0, 1.0, 0.0], _ix, 1) == ["shipping"], "a shipping-like query fi
 = Overlap keeps context that would otherwise be split.
 ? How do you stop the model from inventing answers in RAG?
 + Tell it to answer only from the provided sources, cite them, and say "I don't know" otherwise
-- Use a higher temperature
+- Make the answers longer
 - Send no sources
 = Grounding instructions plus citations keep answers honest.
 ```

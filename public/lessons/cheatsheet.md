@@ -263,5 +263,5 @@ import anthropic
 client = anthropic.Anthropic()
 msg = client.messages.create(model="claude-sonnet-5-5", max_tokens=500,
         system="Be concise.", messages=[{"role": "user", "content": "Hello"}])
-print(msg.content[0].text)
+print(next(b.text for b in msg.content if b.type == "text"))
 ```

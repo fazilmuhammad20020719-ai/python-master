@@ -30,9 +30,11 @@ response = client.messages.create(
     max_tokens=500,
     messages=[{"role": "user", "content": "Explain what an API is in two sentences."}],
 )
-print(response.content[0].text)
+print(next(b.text for b in response.content if b.type == "text"))
 print(response.usage.input_tokens, "in /", response.usage.output_tokens, "out")
 ```
+
+> **Why not `response.content[0].text`?** `response.content` is a list of blocks. Newer Claude models often *think* before answering, so the first block can be a `thinking` block. Picking the first block whose `type` is `"text"` always gets the answer.
 
 | Parameter | Meaning |
 |---|---|
@@ -40,7 +42,7 @@ print(response.usage.input_tokens, "in /", response.usage.output_tokens, "out")
 | `max_tokens` | the most the reply can be (a token is roughly ¾ of a word) |
 | `messages` | the conversation: a list of `{"role": "user" or "assistant", "content": ...}` |
 | `system` | instructions that set the role, rules and output format |
-| `temperature` | 0 = most consistent, 1 = more varied |
+| `output_config` | e.g. `{"effort": "low"}` for quick, cheap answers or `"high"` for harder thinking (newer models no longer take `temperature`) |
 
 > **Tip:** check the model list in Anthropic's docs. A small model (like Haiku) is ideal for high-volume classification; a larger one (Sonnet or Opus) for reasoning-heavy tasks.
 
@@ -59,7 +61,7 @@ response = client.messages.create(
     ),
     messages=[{"role": "user", "content": "Where is my order #4471? It's been 6 days."}],
 )
-print(response.content[0].text)
+print(next(b.text for b in response.content if b.type == "text"))
 ```
 
 ## Writing good prompts
@@ -104,10 +106,10 @@ SYSTEM = """Extract invoice data. Respond with ONLY a JSON object with keys:
 
 def extract_invoice(text: str) -> dict:
     r = client.messages.create(
-        model="claude-sonnet-5-5", max_tokens=300, temperature=0,
+        model="claude-sonnet-5-5", max_tokens=300,
         system=SYSTEM, messages=[{"role": "user", "content": text}],
     )
-    return parse_json_reply(r.content[0].text)
+    return parse_json_reply(next(b.text for b in r.content if b.type == "text"))
 ```
 
 The parsing and checking part is plain Python, so you can run it here:
@@ -145,7 +147,7 @@ history = []
 def chat(user_text):
     history.append({"role": "user", "content": user_text})
     r = client.messages.create(model="claude-sonnet-5-5", max_tokens=400, messages=history)
-    reply = r.content[0].text
+    reply = next(b.text for b in r.content if b.type == "text")
     history.append({"role": "assistant", "content": reply})
     return reply
 
@@ -172,7 +174,7 @@ with client.messages.stream(
 | repeated long instructions | use **prompt caching** for long system prompts and documents you send every time |
 | rate limits (429) | the SDK retries automatically; add `max_retries` and process in batches |
 | bulk jobs | the **Message Batches API** processes thousands of requests at lower cost |
-| wrong answers | `temperature=0`, clear examples, validation, and a human review step for important actions |
+| wrong answers | clear instructions, examples, validation, and a human review step for important actions |
 | privacy | don't send data you're not allowed to share; remove personal details where you can |
 
 Estimating cost is simple maths:

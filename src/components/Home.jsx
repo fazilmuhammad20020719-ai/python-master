@@ -36,7 +36,7 @@ function LearningPath({ st }) {
   }, [d, p]);
 
   return (
-    <svg id="path" ref={svg} viewBox={`0 0 ${w} ${H}`} height={H} role="img" aria-label="Learning path through 8 stages">
+    <svg id="path" ref={svg} viewBox={`0 0 ${w} ${H}`} height={H} role="img" aria-label={`Learning path through ${STAGES.length} stages`}>
       <path d={d} fill="none" stroke="#ffffff33" strokeWidth="16" strokeLinecap="round" />
       <path ref={prog} d={d} fill="none" stroke="#ffd43b" strokeWidth="16" strokeLinecap="round" pathLength="100" strokeDasharray={`${p} 100`} />
       {head && <g><circle cx={head.x} cy={head.y} r="14" fill="#ffd43b" stroke="#1d4f7a" strokeWidth="3" /><circle cx={head.x + 4} cy={head.y - 4} r="3" fill="#1d4f7a" /></g>}
@@ -101,7 +101,7 @@ export default function Home({ onAccount }) {
       </section>
       <section className="band">
         <div className="wrap">
-          <h2>The full course: 8 stages, {LESSONS.length} lessons</h2>
+          <h2>The full course: {STAGES.length} stages, {LESSONS.length} lessons</h2>
           <p className="note">Stages 1–6 teach the Python language. Stages 7–8 turn it into the AI Automation Engineer job skills. Your progress is saved in this browser.</p>
           <div className="stages">
             {STAGES.map((s, si) => {

@@ -1,6 +1,6 @@
 # Python Master
 
-A free Python course website, from your first line of code to AI automation: 32 lessons in 8 stages, Python you can run in the browser, auto-checked exercises and quizzes.
+A free Python course website, from your first line of code to AI agent engineering: 38 lessons in 9 stages, Python you can run in the browser, auto-checked exercises and quizzes.
 
 Built with **React + Vite**:
 
@@ -72,7 +72,7 @@ python-master-react/
 ├── public/
 │   ├── worker.js           ← runs Python (Pyodide) off the main thread
 │   ├── favicon.svg
-│   └── lessons/*.md        ← the 32 lessons + cheat sheet
+│   └── lessons/*.md        ← the 38 lessons, error types page and cheat sheet
 └── src/
     ├── main.jsx            ← starts React
     ├── App.jsx             ← layout and #hash routing
